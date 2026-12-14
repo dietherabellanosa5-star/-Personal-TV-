@@ -66,7 +66,11 @@ export default function AuthScreen({ setupRequired = false, recoveryMode = false
       {message && <div className="auth-message" role="status">{message}</div>}
       <button className="primary-btn auth-submit" type="submit" disabled={busy}>{busy?'Please wait…':mode==='signup'?'Create account':mode==='reset'?'Send reset link':mode==='update'?'Update password':'Sign in'} {!busy && <ArrowRight size={16}/>}</button>
     </form>
-    {!recoveryMode && <div className="auth-switch">{mode==='signin'?<>New to Xtension? <button onClick={()=>changeMode('signup')}>Create an account</button></>:mode==='signup'?<>Already registered? <button onClick={()=>changeMode('signin')}>Sign in</button>:<button onClick={()=>changeMode('signin')}>Back to sign in</button>}</div>}
+    {!recoveryMode && <div className="auth-switch">
+      {mode === 'signin' && <>New to Xtension? <button onClick={() => changeMode('signup')}>Create an account</button></>}
+      {mode === 'signup' && <>Already registered? <button onClick={() => changeMode('signin')}>Sign in</button></>}
+      {mode === 'reset' && <button onClick={() => changeMode('signin')}>Back to sign in</button>}
+    </div>}
     {mode==='signin' && <button className="auth-forgot" onClick={()=>changeMode('reset')}>Forgot password?</button>}
     <div className="auth-security"><ShieldCheck size={15}/> Your projects and files are private to your account.</div>
   </div></div>
