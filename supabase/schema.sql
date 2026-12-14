@@ -12,6 +12,7 @@ create table if not exists public.projects (
   created_at timestamptz not null default now()
 );
 alter table public.projects enable row level security;
+drop policy if exists "Users manage their own projects" on public.projects;
 create policy "Users manage their own projects" on public.projects
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
@@ -26,6 +27,7 @@ create table if not exists public.media_files (
   created_at timestamptz not null default now()
 );
 alter table public.media_files enable row level security;
+drop policy if exists "Users manage their own media metadata" on public.media_files;
 create policy "Users manage their own media metadata" on public.media_files
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
@@ -36,6 +38,7 @@ create table if not exists public.social_workspaces (
   updated_at timestamptz not null default now()
 );
 alter table public.social_workspaces enable row level security;
+drop policy if exists "Users manage their own social workspace" on public.social_workspaces;
 create policy "Users manage their own social workspace" on public.social_workspaces
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
@@ -43,16 +46,20 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('xtension-files', 'xtension-files', false, 2147483648, array['video/*','image/*','audio/*','application/pdf'])
 on conflict (id) do nothing;
 
+drop policy if exists "Users upload into their own storage folder" on storage.objects;
 create policy "Users upload into their own storage folder" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'xtension-files' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "Users read their own storage files" on storage.objects;
 create policy "Users read their own storage files" on storage.objects
   for select to authenticated
   using (bucket_id = 'xtension-files' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "Users update their own storage files" on storage.objects;
 create policy "Users update their own storage files" on storage.objects
   for update to authenticated
   using (bucket_id = 'xtension-files' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'xtension-files' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "Users delete their own storage files" on storage.objects;
 create policy "Users delete their own storage files" on storage.objects
   for delete to authenticated
   using (bucket_id = 'xtension-files' and (storage.foldername(name))[1] = auth.uid()::text);
