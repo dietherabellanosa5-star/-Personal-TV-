@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Check, ChevronDown, CirclePlus, Instagram, Linkedin, Palette, Send, Sparkles, Youtube } from 'lucide-react'
+import { loadSocialWorkspace, saveSocialWorkspace, type BrandKit as CloudBrandKit, type SocialDraft as CloudSocialDraft } from './lib/cloud'
 
 type Platform = 'YouTube' | 'TikTok' | 'Instagram' | 'Facebook' | 'LinkedIn'
-type Draft = { id: string; platform: Platform; caption: string; status: 'Draft'; createdAt: number }
+type Draft = CloudSocialDraft
 type BrandKit = { name: string; tagline: string; bio: string; voice: string; primary: string; accent: string; visualDirection: string }
 
-const STORAGE_KEY = 'xtension-social-studio-v1'
 const BRAND_DEFAULT: BrandKit = {
   name: 'Velocity',
   tagline: 'Create beyond limits.',
@@ -23,27 +23,29 @@ const platformIcon = (platform: Platform) => {
   return Send
 }
 
-function readSaved(): { brand: BrandKit; drafts: Draft[] } {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { brand: BRAND_DEFAULT, drafts: [] }
-    const parsed = JSON.parse(raw) as { brand?: BrandKit; drafts?: Draft[] }
-    return { brand: { ...BRAND_DEFAULT, ...parsed.brand }, drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [] }
-  } catch {
-    return { brand: BRAND_DEFAULT, drafts: [] }
-  }
-}
-
 export default function SocialStudio({ notify }: { notify: (message: string) => void }) {
   const [tab, setTab] = useState<'Overview' | 'Brand kit' | 'Content planner'>('Overview')
-  const [brand, setBrand] = useState<BrandKit>(() => readSaved().brand)
-  const [drafts, setDrafts] = useState<Draft[]>(() => readSaved().drafts)
+  const [brand, setBrand] = useState<BrandKit>(BRAND_DEFAULT)
+  const [drafts, setDrafts] = useState<Draft[]>([])
+  const [cloudReady, setCloudReady] = useState(false)
   const [platform, setPlatform] = useState<Platform>('YouTube')
   const [caption, setCaption] = useState('')
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ brand, drafts }))
-  }, [brand, drafts])
+    void loadSocialWorkspace().then(saved => {
+      if (saved.brand) setBrand({ ...BRAND_DEFAULT, ...saved.brand })
+      setDrafts(saved.drafts)
+      setCloudReady(true)
+    }).catch(error => notify(error instanceof Error ? error.message : 'Could not load Social Studio from cloud.'))
+  }, [])
+
+  useEffect(() => {
+    if (!cloudReady) return
+    const timer = window.setTimeout(() => {
+      void saveSocialWorkspace(brand as CloudBrandKit, drafts).catch(error => notify(error instanceof Error ? error.message : 'Could not sync Social Studio.'))
+    }, 650)
+    return () => window.clearTimeout(timer)
+  }, [brand, drafts, cloudReady])
 
   const recentDrafts = useMemo(() => [...drafts].sort((a, b) => b.createdAt - a.createdAt), [drafts])
   const updateBrand = (key: keyof BrandKit, value: string) => setBrand(current => ({ ...current, [key]: value }))
@@ -55,7 +57,7 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
     setDrafts(current => [{ id: crypto.randomUUID(), platform, caption: caption.trim(), status: 'Draft', createdAt: Date.now() }, ...current])
     setCaption('')
     setTab('Content planner')
-    notify('Social post draft saved on this device. It has not been published.')
+    notify('Social post draft saved to your cloud account. It has not been published.')
   }
 
   return <div className="page-content social-page">
@@ -81,8 +83,8 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
     {tab === 'Overview' && <>
       <div className="social-stats">
         <div className="social-stat"><span>Connected channels</span><b>0</b><small>Connectors not configured</small></div>
-        <div className="social-stat"><span>Post drafts</span><b>{drafts.length}</b><small>Saved in this browser</small></div>
-        <div className="social-stat"><span>Brand kit</span><b>Ready to edit</b><small>Local workspace settings</small></div>
+        <div className="social-stat"><span>Post drafts</span><b>{drafts.length}</b><small>Synced to your cloud account</small></div>
+        <div className="social-stat"><span>Brand kit</span><b>Ready to edit</b><small>Synced to your cloud account</small></div>
       </div>
       <div className="social-section-title"><div><h3>Your channels</h3><p>Connect official accounts when platform integrations are configured.</p></div></div>
       <div className="channel-grid">{platforms.map(name => {
@@ -107,7 +109,7 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
         <label>BRAND VOICE<input value={brand.voice} onChange={e => updateBrand('voice', e.target.value)} /></label>
         <label>VISUAL DIRECTION<input value={brand.visualDirection} onChange={e => updateBrand('visualDirection', e.target.value)} /></label>
         <div className="brand-colors"><label>PRIMARY COLOR<input type="color" value={brand.primary} onChange={e => updateBrand('primary', e.target.value)}/></label><label>ACCENT COLOR<input type="color" value={brand.accent} onChange={e => updateBrand('accent', e.target.value)}/></label></div>
-        <button className="primary-btn" onClick={() => notify('Brand kit saved locally on this device.')}><Check size={16}/> Save brand kit</button>
+        <button className="primary-btn" onClick={() => notify('Brand kit saved to your cloud account.')}><Check size={16}/> Save brand kit</button>
       </div>
       <div className="brand-preview">
         <div className="brand-preview-banner" style={{ background: 'linear-gradient(130deg, ' + brand.primary + ', ' + brand.accent + ')' }}><span>BRAND PREVIEW</span></div>
