@@ -43,8 +43,9 @@ create policy "Users manage their own social workspace" on public.social_workspa
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('xtension-files', 'xtension-files', false, 2147483648, array['video/*','image/*','audio/*','application/pdf'])
+values ('xtension-files', 'xtension-files', false, 2147483648, null)
 on conflict (id) do nothing;
+update storage.buckets set public = false, file_size_limit = 2147483648, allowed_mime_types = null where id = 'xtension-files';
 
 drop policy if exists "Users upload into their own storage folder" on storage.objects;
 create policy "Users upload into their own storage folder" on storage.objects
