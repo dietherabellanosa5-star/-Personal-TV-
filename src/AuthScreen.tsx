@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
@@ -12,7 +12,7 @@ export default function AuthScreen({ setupRequired = false }: { setupRequired?: 
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError(''); setMessage('')
     if (!supabase) { setError('Cloud authentication is not configured yet.'); return }
