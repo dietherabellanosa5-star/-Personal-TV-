@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, ArrowUpRight, AudioLines, Bell, Bot, ChevronDown, CircleHelp, Cloud, FileVideo, FolderOpen, Home, Layers3, Menu, MonitorPlay, MoreHorizontal, Play, Plus, Search, Settings2, ShieldCheck, Sparkles, Upload, WandSparkles, X, Trash2, RotateCcw, Download, Film, Send, Mic, Share2 } from 'lucide-react'
-import { listMedia, saveMedia, updateMedia, removeMedia, type StoredMedia } from './lib/media'
 import SocialStudio from './SocialStudio'
 import AuthScreen from './AuthScreen'
 import { supabase, supabaseConfigured } from './lib/supabase'
