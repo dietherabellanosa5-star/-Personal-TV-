@@ -36,16 +36,10 @@ function readSaved(): { brand: BrandKit; drafts: Draft[] } {
 
 export default function SocialStudio({ notify }: { notify: (message: string) => void }) {
   const [tab, setTab] = useState<'Overview' | 'Brand kit' | 'Content planner'>('Overview')
-  const [brand, setBrand] = useState<BrandKit>(BRAND_DEFAULT)
-  const [drafts, setDrafts] = useState<Draft[]>([])
+  const [brand, setBrand] = useState<BrandKit>(() => readSaved().brand)
+  const [drafts, setDrafts] = useState<Draft[]>(() => readSaved().drafts)
   const [platform, setPlatform] = useState<Platform>('YouTube')
   const [caption, setCaption] = useState('')
-
-  useEffect(() => {
-    const saved = readSaved()
-    setBrand(saved.brand)
-    setDrafts(saved.drafts)
-  }, [])
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ brand, drafts }))
