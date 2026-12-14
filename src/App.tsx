@@ -133,5 +133,6 @@ export default function App() {
   if (!supabaseConfigured || !supabase) return <AuthScreen setupRequired />
   if (loading) return <div className="auth-shell"><div className="auth-loading">Loading your secure workspace…</div></div>
   if (!session) return <AuthScreen />
+  if (window.location.search.includes('reset-password=true')) return <AuthScreen recoveryMode />
   return <Workspace userEmail={session.user.email || 'Signed-in user'} onSignOut={() => { void supabase.auth.signOut() }} />
 }
