@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from 'lucide-react'
 import { supabase } from './lib/supabase'
 
-export default function AuthScreen({ setupRequired = false }: { setupRequired?: boolean }) {
-  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin')
+type AuthMode = 'signin' | 'signup' | 'reset' | 'update'
+
+export default function AuthScreen({ setupRequired = false, recoveryMode = false }: { setupRequired?: boolean; recoveryMode?: boolean }) {
+  const [mode, setMode] = useState<AuthMode>(recoveryMode ? 'update' : 'signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -12,13 +14,14 @@ export default function AuthScreen({ setupRequired = false }: { setupRequired?: 
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
+  const changeMode = (next: AuthMode) => { setMode(next); setError(''); setMessage(''); setPassword(''); setConfirmPassword('') }
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setError(''); setMessage('')
     if (!supabase) { setError('Cloud authentication is not configured yet.'); return }
     if (mode !== 'update' && !email.trim()) { setError('Enter your email address.'); return }
     if (mode !== 'reset' && password.length < 8) { setError('Your password must be at least 8 characters.'); return }
-    if (mode === 'signup' && password !== confirmPassword) { setError('The passwords do not match.'); return }
+    if ((mode === 'signup' || mode === 'update') && password !== confirmPassword) { setError('The passwords do not match.'); return }
     setBusy(true)
     try {
       if (mode === 'signup') {
@@ -28,16 +31,19 @@ export default function AuthScreen({ setupRequired = false }: { setupRequired?: 
         })
         if (authError) throw authError
         setMessage(data.session ? 'Your account is ready. Opening your workspace…' : 'Account created. Check your email for the confirmation link, then sign in.')
-        if (data.session) return
       } else if (mode === 'signin') {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
         if (authError) throw authError
-      } else {
+      } else if (mode === 'reset') {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
           redirectTo: window.location.origin + '/?reset-password=true'
         })
         if (authError) throw authError
         setMessage('If an account exists for that email, a password-reset link has been sent.')
+      } else {
+        const { error: authError } = await supabase.auth.updateUser({ password })
+        if (authError) throw authError
+        window.location.assign(window.location.origin)
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Something went wrong. Please try again.')
@@ -50,18 +56,18 @@ export default function AuthScreen({ setupRequired = false }: { setupRequired?: 
     <div className="auth-brand"><div className="brand-mark">X</div><div><b>XTENSION</b><small>BY VELOCITY</small></div></div>
     <div className="auth-symbol"><Sparkles size={23}/></div>
     <div className="auth-eyebrow">YOUR CREATIVE WORKSPACE</div>
-    <h1>{mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Welcome back'}</h1>
-    <p>{mode === 'signup' ? 'Create an account to keep your projects and files synced in the cloud.' : mode === 'reset' ? 'We’ll send a secure password-reset link to your email.' : 'Sign in to access your cloud projects and files.'}</p>
+    <h1>{mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : mode === 'update' ? 'Choose a new password' : 'Welcome back'}</h1>
+    <p>{mode === 'signup' ? 'Create an account to keep your projects and files synced in the cloud.' : mode === 'reset' ? 'We’ll send a secure password-reset link to your email.' : mode === 'update' ? 'Set a new password for your Xtension account.' : 'Sign in to access your cloud projects and files.'}</p>
     <form onSubmit={submit} className="auth-form">
       {mode !== 'update' && <label>EMAIL ADDRESS<div className="auth-input"><Mail size={16}/><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/></div></label>}
-      {mode !== 'reset' && <label>PASSWORD<div className="auth-input"><LockKeyhole size={16}/><input type={showPassword?'text':'password'} autoComplete={mode==='signup'?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required/><button type="button" className="auth-eye" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>}
-      {mode === 'signup' && <label>CONFIRM PASSWORD<div className="auth-input"><LockKeyhole size={16}/><input type={showPassword?'text':'password'} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter password again" minLength={8} required/></div></label>}
+      {mode !== 'reset' && <label>PASSWORD<div className="auth-input"><LockKeyhole size={16}/><input type={showPassword?'text':'password'} autoComplete={mode==='signup' || mode==='update'?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required/><button type="button" className="auth-eye" onClick={()=>setShowPassword(v=>!v)} aria-label={showPassword?'Hide password':'Show password'}>{showPassword?<EyeOff size={16}/>:<Eye size={16}/>}</button></div></label>}
+      {(mode === 'signup' || mode === 'update') && <label>CONFIRM PASSWORD<div className="auth-input"><LockKeyhole size={16}/><input type={showPassword?'text':'password'} autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter password again" minLength={8} required/></div></label>}
       {error && <div className="auth-error" role="alert">{error}</div>}
       {message && <div className="auth-message" role="status">{message}</div>}
-      <button className="primary-btn auth-submit" type="submit" disabled={busy}>{busy?'Please wait…':mode==='signup'?'Create account':mode==='reset'?'Send reset link':'Sign in'} {!busy && <ArrowRight size={16}/>}</button>
+      <button className="primary-btn auth-submit" type="submit" disabled={busy}>{busy?'Please wait…':mode==='signup'?'Create account':mode==='reset'?'Send reset link':mode==='update'?'Update password':'Sign in'} {!busy && <ArrowRight size={16}/>}</button>
     </form>
-    <div className="auth-switch">{mode==='signin'?<>New to Xtension? <button onClick={()=>{setMode('signup');setError('');setMessage('')}}>Create an account</button></>:mode==='signup'?<>Already registered? <button onClick={()=>{setMode('signin');setError('');setMessage('')}}>Sign in</button></>:<button onClick={()=>{setMode('signin');setError('');setMessage('')}}>Back to sign in</button>}</div>
-    {mode==='signin' && <button className="auth-forgot" onClick={()=>{setMode('reset');setError('');setMessage('')}}>Forgot password?</button>}
+    {!recoveryMode && <div className="auth-switch">{mode==='signin'?<>New to Xtension? <button onClick={()=>changeMode('signup')}>Create an account</button></>:mode==='signup'?<>Already registered? <button onClick={()=>changeMode('signin')}>Sign in</button>:<button onClick={()=>changeMode('signin')}>Back to sign in</button>}</div>}
+    {mode==='signin' && <button className="auth-forgot" onClick={()=>changeMode('reset')}>Forgot password?</button>}
     <div className="auth-security"><ShieldCheck size={15}/> Your projects and files are private to your account.</div>
   </div></div>
 }
