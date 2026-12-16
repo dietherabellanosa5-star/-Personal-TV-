@@ -3,7 +3,7 @@ import { Activity, ArrowUpRight, AudioLines, Bell, Bot, ChevronDown, CircleHelp,
 import SocialStudio from './SocialStudio'
 import AuthScreen from './AuthScreen'
 import { supabase, supabaseConfigured } from './lib/supabase'
-import { loadProjects, saveProject, listCloudMedia, uploadCloudMedia, downloadCloudMedia, setCloudMediaDeleted, permanentlyDeleteCloudMedia, type CloudProject, type CloudMedia } from './lib/cloud'
+import { loadProjects, saveProject, listCloudMedia, uploadCloudMedia, downloadCloudMedia, setCloudMediaDeleted, permanentlyDeleteCloudMedia, cloudErrorMessage, type CloudProject, type CloudMedia } from './lib/cloud'
 import type { Session } from '@supabase/supabase-js'
 
 type Page = 'Home' | 'Create video' | 'Manual editor' | 'XTENS FILE' | 'Production history' | 'Social Studio' | 'Settings'
@@ -35,20 +35,20 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
   const fileInput = useRef<HTMLInputElement>(null)
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800) }
-  const refreshMedia = async () => { try { setMedia(await listCloudMedia()) } catch (error) { notify(error instanceof Error ? error.message : 'Could not load your cloud files.') } }
-  useEffect(() => { void (async () => { try { setProjects(await loadProjects()); await refreshMedia() } catch (error) { notify(error instanceof Error ? error.message : 'Could not load your cloud workspace.') } })() }, [])
+  const refreshMedia = async () => { try { setMedia(await listCloudMedia()) } catch (error) { notify(cloudErrorMessage(error, 'Could not load your cloud files.')) } }
+  useEffect(() => { void (async () => { try { setProjects(await loadProjects()); await refreshMedia() } catch (error) { notify(cloudErrorMessage(error, 'Could not load your cloud workspace.')) } })() }, [])
   useEffect(() => { if (mediaUrl) return () => URL.revokeObjectURL(mediaUrl) }, [mediaUrl])
   const visibleMedia = useMemo(() => media.filter(m => showDeleted ? m.deletedAt !== null : m.deletedAt === null).filter(m => m.name.toLowerCase().includes(searchTerm.toLowerCase())), [media, showDeleted, searchTerm])
   const createProject = () => {
     if (!prompt.trim()) { notify('Add a video idea before saving the brief.'); return }
     const project: Project = { id: crypto.randomUUID(), title: prompt.trim().split(/[.!?\\n]/)[0].slice(0, 64) || 'Untitled project', prompt: prompt.trim(), format, duration, createdAt: Date.now(), status: 'Draft' }
-    void (async () => { try { await saveProject(project); setProjects(current => [project, ...current]); setPrompt(''); setPage('Home'); notify('Production brief saved to your cloud account.') } catch (error) { notify(error instanceof Error ? error.message : 'Could not save this project to the cloud.') } })()
+    void (async () => { try { await saveProject(project); setProjects(current => [project, ...current]); setPrompt(''); setPage('Home'); notify('Production brief saved to your cloud account.') } catch (error) { notify(cloudErrorMessage(error, 'Could not save this project to the cloud.')) } })()
   }
   const importFiles = async (files: FileList | null) => {
     if (!files?.length) return
     let uploaded = 0
     for (const file of Array.from(files)) {
-      try { await uploadCloudMedia(file); uploaded++ } catch (error) { notify(error instanceof Error ? error.message : 'Could not upload this file.'); break }
+      try { await uploadCloudMedia(file); uploaded++ } catch (error) { notify(cloudErrorMessage(error, 'Could not upload this file.')); break }
     }
     await refreshMedia()
     if (uploaded) notify(uploaded + ' video file(s) uploaded to your private cloud library.')
@@ -60,24 +60,24 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
       const link = document.createElement('a')
       link.href = url; link.download = item.name; document.body.appendChild(link); link.click(); link.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (error) { notify(error instanceof Error ? error.message : 'Could not download this file.') }
+    } catch (error) { notify(cloudErrorMessage(error, 'Could not download this file.')) }
   }
   const openEditor = async (item: CloudMedia) => {
     try { if (mediaUrl) URL.revokeObjectURL(mediaUrl); const blob = await downloadCloudMedia(item.storagePath); setActiveMedia(item); setMediaUrl(URL.createObjectURL(blob)); setPage('Manual editor') }
-    catch (error) { notify(error instanceof Error ? error.message : 'Could not download this cloud file.') }
+    catch (error) { notify(cloudErrorMessage(error, 'Could not download this cloud file.')) }
   }
   const softDelete = async (item: CloudMedia) => {
     try { await setCloudMediaDeleted(item, true); await refreshMedia(); if (activeMedia?.id === item.id) { setActiveMedia(null); setMediaUrl('') } notify('Moved to Deleted files in your cloud library.') }
-    catch (error) { notify(error instanceof Error ? error.message : 'Could not update this file.') }
+    catch (error) { notify(cloudErrorMessage(error, 'Could not update this file.')) }
   }
   const recover = async (item: CloudMedia) => {
     try { await setCloudMediaDeleted(item, false); await refreshMedia(); notify('File recovered to My files.') }
-    catch (error) { notify(error instanceof Error ? error.message : 'Could not recover this file.') }
+    catch (error) { notify(cloudErrorMessage(error, 'Could not recover this file.')) }
   }
   const permanentlyDelete = async (item: CloudMedia) => {
     if (!window.confirm('Permanently delete ' + item.name + '? This cannot be undone.')) return
     try { await permanentlyDeleteCloudMedia(item); await refreshMedia(); notify('File permanently deleted from cloud storage.') }
-    catch (error) { notify(error instanceof Error ? error.message : 'Could not delete this file.') }
+    catch (error) { notify(cloudErrorMessage(error, 'Could not delete this file.')) }
   }
   const sendMoby = () => {
     const q = mobyText.trim().toLowerCase(); if (!q) return
