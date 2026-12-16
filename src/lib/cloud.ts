@@ -1,5 +1,19 @@
 import { supabase } from './supabase'
 
+export function cloudErrorMessage(error: unknown, fallback: string): string {
+  if (error && typeof error === 'object') {
+    const value = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+    const message = typeof value.message === 'string' ? value.message : ''
+    const details = typeof value.details === 'string' ? value.details : ''
+    const hint = typeof value.hint === 'string' ? value.hint : ''
+    const code = typeof value.code === 'string' ? value.code : ''
+    const combined = [message, details, hint].filter(Boolean).join(' — ')
+    if (combined) return code ? combined + ' (code ' + code + ')' : combined
+  }
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
+
 export type CloudProject = {
   id: string; title: string; prompt: string; format: string; duration: string;
   createdAt: number; status: 'Draft' | 'Queued'
@@ -28,8 +42,9 @@ export async function loadProjects(): Promise<CloudProject[]> {
   }))
 }
 export async function saveProject(project: CloudProject): Promise<void> {
-  const { data: auth } = await client().auth.getUser()
-  if (!auth.user) throw new Error('Please sign in again to save this project.')
+  const { data: auth, error: authError } = await client().auth.getUser()
+  if (authError) throw authError
+  if (!auth.user) throw new Error('Your session has expired. Sign in again, then retry saving.')
   const { error } = await client().from('projects').upsert({
     id: project.id, user_id: auth.user.id, title: project.title, prompt: project.prompt,
     format: project.format, duration: project.duration, status: project.status,
@@ -49,8 +64,9 @@ export async function listCloudMedia(): Promise<CloudMedia[]> {
 }
 export async function uploadCloudMedia(file: File): Promise<CloudMedia> {
   const db = client()
-  const { data: auth } = await db.auth.getUser()
-  if (!auth.user) throw new Error('Please sign in again before uploading.')
+  const { data: auth, error: authError } = await db.auth.getUser()
+  if (authError) throw authError
+  if (!auth.user) throw new Error('Your session has expired. Sign in again before uploading.')
   const id = crypto.randomUUID()
   const storagePath = auth.user.id + '/' + id + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
   const upload = await db.storage.from('xtension-files').upload(storagePath, file, {
@@ -94,8 +110,9 @@ export async function loadSocialWorkspace(): Promise<{ brand: BrandKit | null; d
   return { brand: (data?.brand as BrandKit) || null, drafts: (data?.drafts as SocialDraft[]) || [] }
 }
 export async function saveSocialWorkspace(brand: BrandKit, drafts: SocialDraft[]): Promise<void> {
-  const { data: auth } = await client().auth.getUser()
-  if (!auth.user) throw new Error('Please sign in again to save your Social Studio.')
+  const { data: auth, error: authError } = await client().auth.getUser()
+  if (authError) throw authError
+  if (!auth.user) throw new Error('Your session has expired. Sign in again, then retry saving Social Studio.')
   const { error } = await client().from('social_workspaces').upsert({
     user_id: auth.user.id, brand, drafts, updated_at: new Date().toISOString()
   })
