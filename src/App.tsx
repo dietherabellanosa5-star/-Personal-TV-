@@ -22,6 +22,7 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
   const [mobyOpen, setMobyOpen] = useState(false)
   const [mobyText, setMobyText] = useState('')
   const [mobyReply, setMobyReply] = useState('I’m Moby. Ask me about planning, production, editing, or using Xtension.')
+  const [mobyMessages, setMobyMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([])
   const [mobyBusy, setMobyBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [format, setFormat] = useState('YouTube Shorts')
@@ -83,21 +84,26 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
   const sendMoby = async () => {
     const message = mobyText.trim()
     if (!message || mobyBusy) return
+    const conversation = [...mobyMessages, { role: 'user' as const, content: message }]
+    setMobyMessages(conversation)
     setMobyBusy(true)
     setMobyReply('Moby is thinking…')
     try {
       const response = await fetch('/api/moby', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ message, page })
+        body: JSON.stringify({ messages: conversation, page })
       })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || 'Moby could not answer. Try again.')
       if (typeof payload.reply !== 'string' || !payload.reply.trim()) throw new Error('Moby returned an empty response. Try again.')
       setMobyReply(payload.reply.trim())
+      setMobyMessages(current => [...current, { role: 'assistant', content: payload.reply.trim() }])
       setMobyText('')
     } catch (error) {
-      setMobyReply(error instanceof Error ? error.message : 'Moby could not connect. Please try again.')
+      const errorMessage = error instanceof Error ? error.message : 'Moby could not connect. Please try again.'
+      setMobyReply(errorMessage)
+      setMobyMessages(current => [...current, { role: 'assistant', content: errorMessage }])
     } finally {
       setMobyBusy(false)
     }
@@ -130,7 +136,7 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
       <footer className="footer"><span>XTENSION <i>BY VELOCITY</i></span><span>Development preview · v0.4.0</span></footer>
     </main>
     <Moby compact onClick={() => setMobyOpen(!mobyOpen)}/>
-    {mobyOpen && <div className="moby-panel"><div className="moby-panel-head"><div className="moby-mini"><span className="moby-face"><i/><i/></span></div><div><b>Moby</b><small>Xtension AI assistant</small></div><button className="icon-btn" onClick={() => setMobyOpen(false)}><X size={17}/></button></div><div className="moby-message"><span className="moby-label">MOBY</span><p>{mobyReply}</p><small>{mobyBusy ? 'Connecting to Claude…' : 'Secure AI connection'}</small></div><div className="moby-input"><input value={mobyText} onChange={e=>setMobyText(e.target.value)} placeholder="Ask Moby anything..." disabled={mobyBusy} onKeyDown={e=>{if(e.key==='Enter')void sendMoby()}}/><button onClick={()=>void sendMoby()} aria-label="Send message" disabled={mobyBusy || !mobyText.trim()}><Send size={16}/></button></div></div>}
+    {mobyOpen && <div className="moby-panel"><div className="moby-panel-head"><div className="moby-mini"><span className="moby-face"><i/><i/></span></div><div><b>Moby</b><small>Xtension AI assistant</small></div><button className="icon-btn" onClick={() => setMobyOpen(false)}><X size={17}/></button></div><div className="moby-chat-history" aria-live="polite">{mobyMessages.length === 0 ? <div className="moby-message"><span className="moby-label">MOBY</span><p>{mobyReply}</p><small>Secure AI connection</small></div> : mobyMessages.map((item, index) => <div className={item.role === 'user' ? 'moby-message user-message' : 'moby-message'} key={index}><span className="moby-label">{item.role === 'user' ? 'YOU' : 'MOBY'}</span><p>{item.content}</p></div>)}{mobyBusy && <div className="moby-message"><span className="moby-label">MOBY</span><p>Moby is thinking…</p><small>Connecting to Claude</small></div>}</div><div className="moby-input"><input value={mobyText} onChange={e=>setMobyText(e.target.value)} placeholder="Ask Moby anything..." disabled={mobyBusy} onKeyDown={e=>{if(e.key==='Enter')void sendMoby()}}/><button onClick={()=>void sendMoby()} aria-label="Send message" disabled={mobyBusy || !mobyText.trim()}><Send size={16}/></button></div></div>}
     {toast && <div className="toast">{toast}</div>}
   </div>
 }
