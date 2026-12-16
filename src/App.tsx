@@ -26,7 +26,11 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
   const [mobyBusy, setMobyBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [format, setFormat] = useState('YouTube Shorts')
-  const [duration, setDuration] = useState('60 seconds')
+  const [duration, setDuration] = useState('5 seconds')
+  const [generationBusy, setGenerationBusy] = useState(false)
+  const [generationStatus, setGenerationStatus] = useState('')
+  const [generationJobId, setGenerationJobId] = useState('')
+  const [generatedVideoUrl, setGeneratedVideoUrl] = useState('')
   const [toast, setToast] = useState('')
   const [projects, setProjects] = useState<Project[]>([])
   const [media, setMedia] = useState<CloudMedia[]>([])
@@ -45,6 +49,56 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
     if (!prompt.trim()) { notify('Add a video idea before saving the brief.'); return }
     const project: Project = { id: crypto.randomUUID(), title: prompt.trim().split(/[.!?\\n]/)[0].slice(0, 64) || 'Untitled project', prompt: prompt.trim(), format, duration, createdAt: Date.now(), status: 'Draft' }
     void (async () => { try { await saveProject(project); setProjects(current => [project, ...current]); setPrompt(''); setPage('Home'); notify('Production brief saved to your cloud account.') } catch (error) { notify(cloudErrorMessage(error, 'Could not save this project to the cloud.')) } })()
+  }
+  const generateVideo = async () => {
+    if (!prompt.trim()) { notify('Describe the video before generating.'); return }
+    if (generationBusy) return
+    setGenerationBusy(true)
+    setGeneratedVideoUrl('')
+    setGenerationJobId('')
+    setGenerationStatus('Starting secure video generation…')
+    try {
+      if (!supabase) throw new Error('Secure sign-in is unavailable. Refresh and sign in again.')
+      const { data } = await supabase.auth.getSession()
+      const accessToken = data.session?.access_token
+      if (!accessToken) throw new Error('Your session expired. Sign in again.')
+      const seconds = Number.parseInt(duration, 10)
+      const aspectRatio = ['YouTube Shorts', 'TikTok', 'Instagram Reels'].includes(format) ? '9:16' : '16:9'
+      const started = await fetch('/api/video/generate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ prompt: prompt.trim(), duration: seconds, aspectRatio })
+      })
+      const startData = await started.json().catch(() => ({}))
+      if (!started.ok) throw new Error(startData.error || 'Could not start video generation.')
+      const requestId = String(startData.requestId || '')
+      if (!requestId) throw new Error('The video provider did not return a generation ID.')
+      setGenerationJobId(requestId)
+      setGenerationStatus('Generation queued. Preparing your video…')
+      for (let attempt = 0; attempt < 180; attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 4000))
+        const checked = await fetch('/api/video/status?requestId=' + encodeURIComponent(requestId), {
+          headers: { authorization: 'Bearer ' + accessToken }
+        })
+        const statusData = await checked.json().catch(() => ({}))
+        if (!checked.ok) throw new Error(statusData.error || 'Could not check generation progress.')
+        if (statusData.status === 'COMPLETED' && statusData.videoUrl) {
+          setGeneratedVideoUrl(statusData.videoUrl)
+          setGenerationStatus('Your video is ready.')
+          notify('Video generated successfully.')
+          return
+        }
+        if (statusData.status === 'FAILED') throw new Error(statusData.error || 'Video generation failed.')
+        setGenerationStatus(statusData.status === 'IN_QUEUE' ? 'Waiting in the generation queue…' : 'Rendering your video…')
+      }
+      throw new Error('This generation is taking longer than expected. Your job ID is ' + requestId + '. Reopen this page and check again later.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Video generation failed.'
+      setGenerationStatus(message)
+      notify(message)
+    } finally {
+      setGenerationBusy(false)
+    }
   }
   const importFiles = async (files: FileList | null) => {
     if (!files?.length) return
@@ -127,7 +181,7 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
         <section className="section-heading recent-heading"><div><h3>Recent projects</h3><p>Your saved production briefs.</p></div><button className="text-btn" onClick={() => setPage('Production history')}>View history <ArrowUpRight size={14}/></button></section>
         {projects.length ? <div className="project-list">{projects.slice(0,4).map(p=><button className="project-row" key={p.id} onClick={()=>{setPrompt(p.prompt);setFormat(p.format);setDuration(p.duration);setPage('Create video')}}><div className="project-thumb"><FileVideo size={19}/></div><div className="project-info"><b>{p.title}</b><small>{p.format} · {p.duration} · {new Date(p.createdAt).toLocaleDateString()}</small></div><span className="draft-pill">Draft</span></button>)}</div> : <div className="empty-projects"><div className="empty-icon"><FileVideo size={22}/></div><b>No projects yet</b><span>Your saved production briefs will appear here.</span><button className="outline-btn" onClick={() => setPage('Create video')}>Create your first brief</button></div>}
       </div>}
-      {page === 'Create video' && <div className="page-content narrow"><div className="eyebrow"><Sparkles size={14}/> NEW PRODUCTION</div><h1>Create a video</h1><p className="page-lead">Describe your idea and save a production brief. Actual AI generation is not connected yet.</p><div className="create-panel"><label htmlFor="video-prompt">YOUR VIDEO IDEA</label><textarea id="video-prompt" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Describe your video, topic, audience, tone, visual style and anything else that matters..." /><div className="prompt-footer"><span>{prompt.length} characters</span><button className="subtle-btn" onClick={() => setMobyOpen(true)}><Bot size={15}/> Ask Moby to help</button></div><div className="form-row"><div><label>PLATFORM / FORMAT</label><select value={format} onChange={e => setFormat(e.target.value)}><option>YouTube Shorts</option><option>YouTube long-form</option><option>TikTok</option><option>Instagram Reels</option><option>Multi-platform</option><option>Custom format</option></select></div><div><label>DURATION</label><select value={duration} onChange={e => setDuration(e.target.value)}><option>30 seconds</option><option>60 seconds</option><option>90 seconds</option><option>5 minutes</option><option>10 minutes</option><option>30 minutes</option><option>1 hour</option><option>Custom duration</option></select></div></div><button className="primary-btn full" onClick={createProject}><Plus size={17}/> Save production brief</button><p className="fine-print"><ShieldCheck size={14}/> Saving a brief does not start cloud rendering or publish anything.</p></div></div>}
+      {page === 'Create video' && <div className="page-content narrow"><div className="eyebrow"><Sparkles size={14}/> NEW PRODUCTION</div><h1>Create a video</h1><p className="page-lead">Generate a short video from your prompt. Generation uses a separate video provider and may incur usage charges.</p><div className="create-panel"><label htmlFor="video-prompt">YOUR VIDEO IDEA</label><textarea id="video-prompt" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Describe the scene, camera movement, subject, setting, lighting and visual style..." /><div className="prompt-footer"><span>{prompt.length} characters</span><button className="subtle-btn" onClick={() => setMobyOpen(true)}><Bot size={15}/> Ask Moby to help</button></div><div className="form-row"><div><label>PLATFORM / FORMAT</label><select value={format} onChange={e => setFormat(e.target.value)}><option>YouTube Shorts</option><option>YouTube long-form</option><option>TikTok</option><option>Instagram Reels</option><option>Multi-platform</option><option>Custom format</option></select></div><div><label>DURATION</label><select value={duration} onChange={e => setDuration(e.target.value)}><option>5 seconds</option><option>10 seconds</option><option>15 seconds</option><option>30 seconds</option><option>45 seconds</option></select></div></div><button className="primary-btn full" onClick={() => void generateVideo()} disabled={generationBusy || !prompt.trim()}><WandSparkles size={17}/>{generationBusy ? 'Generating video…' : 'Generate video'}</button><button className="outline-btn full" onClick={createProject} disabled={!prompt.trim()}><Plus size={16}/> Save brief separately</button>{generationStatus && <div className="planner-note" role="status">{generationStatus}{generationJobId && !generatedVideoUrl ? ' · Job ' + generationJobId.slice(0, 8) : ''}</div>}{generatedVideoUrl && <div className="editor-shell"><div className="preview-area"><video className="video-preview" src={generatedVideoUrl} controls playsInline /></div><div className="timeline-head"><b>Generated video</b><a className="outline-btn compact-btn" href={generatedVideoUrl} target="_blank" rel="noreferrer" download="xtension-generated-video.mp4"><Download size={15}/> Download MP4</a></div></div>}<p className="fine-print"><ShieldCheck size={14}/> Generation runs on the server. Provider credentials are never exposed in the browser.</p></div></div>}
       {page === 'Manual editor' && <div className="page-content"><div className="eyebrow">EDITING WORKSPACE</div><h1>Manual Edit Studio</h1><p className="page-lead">Import and preview local video files. Full timeline editing and cloud project sync are not implemented yet.</p><div className="editor-shell"><div className="preview-area">{mediaUrl && activeMedia ? <video className="video-preview" src={mediaUrl} controls playsInline /> : <div className="preview-placeholder"><MonitorPlay size={34}/><span>Video preview</span><small>Import a video from XTENS FILE to preview it here</small><button className="outline-btn" onClick={()=>setPage('XTENS FILE')}>Open XTENS FILE</button></div>}</div><div className="timeline-head"><b>{activeMedia?.name || 'Timeline'}</b><div><button className="icon-btn" onClick={()=>{setActiveMedia(null);setMediaUrl('')}} title="Clear preview"><X size={15}/></button></div></div>{['Video','Narration','Music & SFX','Captions'].map((track,i)=><div className="track-row" key={track}><span>{track}</span><div className={'track-lane lane-'+i}>{i===0 && <small>{activeMedia ? activeMedia.name : 'Import a video to preview'}</small>}</div></div>)}</div></div>}
       {page === 'XTENS FILE' && <div className="page-content"><div className="section-heading"><div><h1>XTENS FILE</h1><p>Private cloud library. Your files are saved to your account and can be opened on another signed-in device.</p></div><button className="primary-btn" onClick={()=>fileInput.current?.click()}><Upload size={16}/> Upload files</button><input ref={fileInput} type="file" accept="video/*,image/*,audio/*,application/pdf,text/plain,.doc,.docx,.zip" multiple hidden onChange={e=>void importFiles(e.target.files)}/></div><div className="library-tabs"><button className={!showDeleted?'selected':''} onClick={()=>setShowDeleted(false)}>My files <span>{media.filter(m=>m.deletedAt===null).length}</span></button><button className={showDeleted?'selected':''} onClick={()=>setShowDeleted(true)}>Deleted files <span>{media.filter(m=>m.deletedAt!==null).length}</span></button></div>{visibleMedia.length ? <div className="media-list">{visibleMedia.map(item=><div className="media-row" key={item.id}><div className="media-thumb"><Film size={21}/></div><div className="media-info"><b>{item.name}</b><small>{formatSize(item.size)} · {new Date(item.createdAt).toLocaleString()}</small></div>{showDeleted ? <><button className="icon-btn" title="Recover" onClick={()=>void recover(item)}><RotateCcw size={17}/></button><button className="icon-btn danger" title="Delete permanently" onClick={()=>void permanentlyDelete(item)}><Trash2 size={17}/></button></> : <>{item.type.startsWith('video/') ? <button className="outline-btn compact-btn" onClick={()=>openEditor(item)}>Open in editor</button> : <button className="icon-btn" title="Download file" onClick={()=>void downloadFile(item)}><Download size={17}/></button>}<button className="icon-btn danger" title="Move to deleted files" onClick={()=>void softDelete(item)}><Trash2 size={17}/></button></>}</div>)}</div> : <div className="empty-projects tall"><div className="empty-icon"><FolderOpen size={23}/></div><b>{showDeleted?'No deleted files':'Your library is empty'}</b><span>{showDeleted?'Deleted items will appear here.':'Upload files to your private cloud library. Videos can be previewed in the editor.'}</span>{!showDeleted && <button className="outline-btn" onClick={()=>fileInput.current?.click()}>Upload your first file</button>}</div>}</div>}
       {page === 'Production history' && <div className="page-content"><h1>Production history</h1><p className="page-lead">Saved briefs on this device. Cloud production jobs will appear after the backend is connected.</p>{projects.length ? <div className="project-list">{projects.map(p=><div className="project-row" key={p.id}><div className="project-thumb"><Activity size={19}/></div><div className="project-info"><b>{p.title}</b><small>{p.format} · {p.duration} · {new Date(p.createdAt).toLocaleString()}</small></div><span className="draft-pill">Draft</span></div>)}</div> : <div className="empty-projects tall"><div className="empty-icon"><Activity size={23}/></div><b>No production activity</b><span>Saved production briefs will appear here.</span></div>}</div>}
