@@ -32,12 +32,12 @@ npm run dev
 
 ## Next implementation gates
 1. Add account authentication and per-user authorization before exposing any AI or publishing endpoint.
-2. Add a server-side Gemini adapter. Store the Claude API key only in server environment variables; never in browser code, local storage, or public repository files.
+2. Configure the server-side Claude adapter by storing the Anthropic API key only in server environment variables; never in browser code, local storage, or public repository files.
 3. Add official OAuth connections and supported platform publishing APIs. Require explicit approval before publishing or changing a live profile.
 4. Add cloud project storage, durable production jobs, media-provider adapters, rendering, and actual rendered-video quality inspection.
 5. Add automated tests for data persistence, permissions, API errors, retries, responsive navigation, and core user journeys.
 
-The Social Studio UI is a local foundation, not a claim that account connections, AI generation, scheduling, analytics, or publishing are already operational.
+The Social Studio UI is a cloud-synced planning foundation, not a claim that account connections, AI generation, scheduling, analytics, or publishing are already operational.
 
 ## Accounts and cloud storage (v0.4.0)
 
