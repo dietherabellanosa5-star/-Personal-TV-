@@ -28,11 +28,11 @@ npm run dev
 ## Social Studio foundation (v0.3.0)
 - Added a local Social Studio workspace with channel connection placeholders, an editable brand kit preview, and a content draft planner.
 - Brand-kit settings and post drafts are stored in the current browser only. They do not modify live social profiles or publish posts.
-- Claude is the intended AI provider for Moby and creative workflows, but no Claude API connection is active yet.
+- OpenAI is the intended AI provider for Moby and creative workflows, but no OpenAI API connection is active yet.
 
 ## Next implementation gates
 1. Add account authentication and per-user authorization before exposing any AI or publishing endpoint.
-2. Configure the server-side Claude adapter by storing the Anthropic API key only in server environment variables; never in browser code, local storage, or public repository files.
+2. Configure the server-side OpenAI adapter by storing the Anthropic API key only in server environment variables; never in browser code, local storage, or public repository files.
 3. Add official OAuth connections and supported platform publishing APIs. Require explicit approval before publishing or changing a live profile.
 4. Add cloud project storage, durable production jobs, media-provider adapters, rendering, and actual rendered-video quality inspection.
 5. Add automated tests for data persistence, permissions, API errors, retries, responsive navigation, and core user journeys.
@@ -65,8 +65,8 @@ Xtension uses Supabase Auth, Postgres and private Storage for account-based clou
 - Existing browser-only files/projects from earlier previews are not automatically migrated into the cloud. Re-import those files after signing in.
 - This connects account and file storage only. Remote video rendering, AI video generation, social publishing and analytics remain separate integrations.
 
-### Moby Claude connection
-- Moby now sends chat requests to the server-side `/api/moby` endpoint; the Anthropic key is never sent to the browser.
-- In Vercel Project Settings → Environment Variables, an eligible adult project owner must add `ANTHROPIC_API_KEY` (secret) for Production and Preview, then redeploy. Optional `ANTHROPIC_MODEL` can override the default `claude-sonnet-4-5` model.
+### Moby OpenAI connection
+- Moby now sends multi-turn chat requests to the server-side `/api/moby` endpoint using OpenAI; the API key is never sent to the browser.
+- In Vercel Project Settings → Environment Variables, an authorized adult project owner must add `OPENAI_API_KEY` (secret) for Production and Preview, then redeploy. Optional `OPENAI_MODEL` can override the default `OpenAI-sonnet-4-5` model.
 - Until the key is configured, Moby returns a clear setup message instead of pretending to be an AI assistant. Provider usage may incur charges; review limits before enabling it.
 - The app will show a setup screen until the two Supabase environment variables are supplied. No backend credentials are committed to this repository.
