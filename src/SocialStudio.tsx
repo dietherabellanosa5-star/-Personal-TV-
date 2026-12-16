@@ -92,7 +92,7 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
       <div className="social-section-title"><div><h3>Your channels</h3><p>Connect official accounts when platform integrations are configured.</p></div></div>
       <div className="channel-grid">{platforms.map(name => {
         const Icon = platformIcon(name)
-        return <div className="channel-card" key={name}><div className="channel-icon"><Icon size={19}/></div><div className="channel-copy"><b>{name}</b><small>Not connected</small></div><button className="outline-btn" onClick={() => notify(name + ' publishing integration is not configured yet. No account was connected.')}>Connect</button></div>
+        return <div className="channel-card" key={name}><div className="channel-icon"><Icon size={19}/></div><div className="channel-copy"><b>{name}</b><small>Not connected</small></div><button className="outline-btn" disabled title="Publishing integration is not configured yet">Unavailable</button></div>
       })}</div>
       <div className="social-section-title"><div><h3>Quick actions</h3><p>Start shaping Velocity's social presence.</p></div></div>
       <div className="social-action-grid">
