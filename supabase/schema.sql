@@ -71,3 +71,52 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on table public.projects to authenticated;
 grant select, insert, update, delete on table public.media_files to authenticated;
 grant select, insert, update, delete on table public.social_workspaces to authenticated;
+
+
+-- Xtension production pipeline records.
+-- Jobs are separate from saved briefs; a job is not marked complete until a rendered MP4 exists.
+create table if not exists public.production_jobs (
+  id uuid primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid references public.projects(id) on delete set null,
+  title text not null,
+  prompt text not null,
+  format text not null,
+  duration text not null,
+  status text not null default 'queued'
+    check (status in ('queued','planning','generating_scenes','generating_audio','assembling','rendering','quality_check','repairing','completed','blocked_configuration','failed','cancelled')),
+  progress integer not null default 0 check (progress between 0 and 100),
+  provider text,
+  provider_job_id text,
+  output_media_id uuid references public.media_files(id) on delete set null,
+  error_message text,
+  quality_report jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+alter table public.production_jobs enable row level security;
+drop policy if exists "Users manage their own production jobs" on public.production_jobs;
+create policy "Users manage their own production jobs" on public.production_jobs
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant select, insert, update, delete on table public.production_jobs to authenticated;
+
+create index if not exists production_jobs_user_created_idx
+  on public.production_jobs (user_id, created_at desc);
+
+create table if not exists public.production_assets (
+  id uuid primary key,
+  job_id uuid not null references public.production_jobs(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  asset_type text not null check (asset_type in ('script','storyboard','image','video_clip','narration','music','caption','render','qc_report')),
+  scene_number integer,
+  storage_path text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table public.production_assets enable row level security;
+drop policy if exists "Users manage their own production assets" on public.production_assets;
+create policy "Users manage their own production assets" on public.production_assets
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant select, insert, update, delete on table public.production_assets to authenticated;
+create index if not exists production_assets_job_idx on public.production_assets (job_id, created_at);
