@@ -63,5 +63,10 @@ Xtension uses Supabase Auth, Postgres and private Storage for account-based clou
 - The browser uses only the Supabase anon/public key. Never expose a service-role key.
 - Video uploads are subject to your Supabase plan's storage and upload-size limits. The SQL bucket is private.
 - Existing browser-only files/projects from earlier previews are not automatically migrated into the cloud. Re-import those files after signing in.
-- This connects account and file storage only. Remote video rendering, Gemini calls, social publishing and analytics remain separate integrations.
+- This connects account and file storage only. Remote video rendering, AI video generation, social publishing and analytics remain separate integrations.
+
+### Moby Claude connection
+- Moby now sends chat requests to the server-side `/api/moby` endpoint; the Anthropic key is never sent to the browser.
+- In Vercel Project Settings → Environment Variables, an eligible adult project owner must add `ANTHROPIC_API_KEY` (secret) for Production and Preview, then redeploy. Optional `ANTHROPIC_MODEL` can override the default `claude-sonnet-4-5` model.
+- Until the key is configured, Moby returns a clear setup message instead of pretending to be an AI assistant. Provider usage may incur charges; review limits before enabling it.
 - The app will show a setup screen until the two Supabase environment variables are supplied. No backend credentials are committed to this repository.
