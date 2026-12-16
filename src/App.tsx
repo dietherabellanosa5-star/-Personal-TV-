@@ -21,7 +21,8 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
   const [prompt, setPrompt] = useState('')
   const [mobyOpen, setMobyOpen] = useState(false)
   const [mobyText, setMobyText] = useState('')
-  const [mobyReply, setMobyReply] = useState('I can explain Xtension features and guide you through the current workspace. Live AI connection is not configured yet.')
+  const [mobyReply, setMobyReply] = useState('I’m Moby. Ask me about planning, production, editing, or using Xtension.')
+  const [mobyBusy, setMobyBusy] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [format, setFormat] = useState('YouTube Shorts')
   const [duration, setDuration] = useState('60 seconds')
@@ -79,15 +80,27 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
     try { await permanentlyDeleteCloudMedia(item); await refreshMedia(); notify('File permanently deleted from cloud storage.') }
     catch (error) { notify(cloudErrorMessage(error, 'Could not delete this file.')) }
   }
-  const sendMoby = () => {
-    const q = mobyText.trim().toLowerCase(); if (!q) return
-    let answer = 'I can guide you through Xtension, but live AI reasoning and external app control are not connected in this preview.'
-    if (q.includes('create') || q.includes('video')) answer = 'To start a video, open Create video, describe the topic and audience, choose a platform and duration, then save the production brief. Cloud generation will be connected in a later backend stage.'
-    else if (q.includes('file') || q.includes('upload')) answer = 'Open XTENS FILE and use Upload to import a video from this device. Your files are stored in your private cloud library and sync to this account.'
-    else if (q.includes('edit') || q.includes('capcut')) answer = 'Open Manual editor and import a video into the local library first. This preview supports video playback; multitrack editing tools and external CapCut control are not implemented yet.'
-    else if (q.includes('privacy') || q.includes('screen')) answer = 'Screen access is off by default. This web preview cannot control other apps or read your whole device screen. Native integrations will require explicit platform permissions.'
-    else if (q.includes('publish') || q.includes('post')) answer = 'Publishing is not connected. Xtension will use authorized platform APIs where available and ask you to approve posts; it will never need your social account password.'
-    setMobyReply(answer); setMobyText('')
+  const sendMoby = async () => {
+    const message = mobyText.trim()
+    if (!message || mobyBusy) return
+    setMobyBusy(true)
+    setMobyReply('Moby is thinking…')
+    try {
+      const response = await fetch('/api/moby', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ message, page })
+      })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'Moby could not answer. Try again.')
+      if (typeof payload.reply !== 'string' || !payload.reply.trim()) throw new Error('Moby returned an empty response. Try again.')
+      setMobyReply(payload.reply.trim())
+      setMobyText('')
+    } catch (error) {
+      setMobyReply(error instanceof Error ? error.message : 'Moby could not connect. Please try again.')
+    } finally {
+      setMobyBusy(false)
+    }
   }
 
   return <div className="app-shell">
@@ -117,7 +130,7 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
       <footer className="footer"><span>XTENSION <i>BY VELOCITY</i></span><span>Development preview · v0.4.0</span></footer>
     </main>
     <Moby compact onClick={() => setMobyOpen(!mobyOpen)}/>
-    {mobyOpen && <div className="moby-panel"><div className="moby-panel-head"><div className="moby-mini"><span className="moby-face"><i/><i/></span></div><div><b>Moby</b><small>Contextual assistant preview</small></div><button className="icon-btn" onClick={() => setMobyOpen(false)}><X size={17}/></button></div><div className="moby-message"><span className="moby-label">MOBY</span><p>{mobyReply}</p><small>Local guided help · No AI service connected</small></div><div className="moby-input"><input value={mobyText} onChange={e=>setMobyText(e.target.value)} placeholder="Ask about Xtension..." onKeyDown={e=>{if(e.key==='Enter')sendMoby()}}/><button onClick={sendMoby} aria-label="Send message"><Send size={16}/></button></div></div>}
+    {mobyOpen && <div className="moby-panel"><div className="moby-panel-head"><div className="moby-mini"><span className="moby-face"><i/><i/></span></div><div><b>Moby</b><small>Xtension AI assistant</small></div><button className="icon-btn" onClick={() => setMobyOpen(false)}><X size={17}/></button></div><div className="moby-message"><span className="moby-label">MOBY</span><p>{mobyReply}</p><small>{mobyBusy ? 'Connecting to Claude…' : 'Secure AI connection'}</small></div><div className="moby-input"><input value={mobyText} onChange={e=>setMobyText(e.target.value)} placeholder="Ask Moby anything..." disabled={mobyBusy} onKeyDown={e=>{if(e.key==='Enter')void sendMoby()}}/><button onClick={()=>void sendMoby()} aria-label="Send message" disabled={mobyBusy || !mobyText.trim()}><Send size={16}/></button></div></div>}
     {toast && <div className="toast">{toast}</div>}
   </div>
 }
