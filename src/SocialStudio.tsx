@@ -75,7 +75,7 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
 
     <div className="social-notice">
       <div className="social-notice-icon"><Sparkles size={17}/></div>
-      <div><b>Gemini-ready AI workspace</b><p>Gemini is planned as an AI provider for brand strategy, content ideas and post drafts. Live AI is not connected yet; credentials must stay on a secure backend.</p></div>
+      <div><b>Claude-powered AI workspace</b><p>Claude is the planned AI provider for brand strategy, content ideas and post drafts. Live AI is not connected yet; credentials must stay on a secure backend.</p></div>
       <span className="settings-off">Not connected</span>
     </div>
 
