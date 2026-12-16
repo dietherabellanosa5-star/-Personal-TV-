@@ -64,3 +64,10 @@ drop policy if exists "Users delete their own storage files" on storage.objects;
 create policy "Users delete their own storage files" on storage.objects
   for delete to authenticated
   using (bucket_id = 'xtension-files' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Explicit API privileges are required for tables created through SQL Editor.
+-- RLS policies above still restrict each signed-in user to their own rows.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.projects to authenticated;
+grant select, insert, update, delete on table public.media_files to authenticated;
+grant select, insert, update, delete on table public.social_workspaces to authenticated;
