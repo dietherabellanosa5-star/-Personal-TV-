@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Check, ChevronDown, CirclePlus, Instagram, Linkedin, Palette, Send, Sparkles, Youtube } from 'lucide-react'
-import { loadSocialWorkspace, saveSocialWorkspace, type BrandKit as CloudBrandKit, type SocialDraft as CloudSocialDraft } from './lib/cloud'
+import { loadSocialWorkspace, saveSocialWorkspace, cloudErrorMessage, type BrandKit as CloudBrandKit, type SocialDraft as CloudSocialDraft } from './lib/cloud'
 
 type Platform = 'YouTube' | 'TikTok' | 'Instagram' | 'Facebook' | 'LinkedIn'
 type Draft = CloudSocialDraft
@@ -36,13 +36,13 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
       if (saved.brand) setBrand({ ...BRAND_DEFAULT, ...saved.brand })
       setDrafts(saved.drafts)
       setCloudReady(true)
-    }).catch(error => notify(error instanceof Error ? error.message : 'Could not load Social Studio from cloud.'))
+    }).catch(error => notify(cloudErrorMessage(error, 'Could not load Social Studio from cloud.')))
   }, [])
 
   useEffect(() => {
     if (!cloudReady) return
     const timer = window.setTimeout(() => {
-      void saveSocialWorkspace(brand as CloudBrandKit, drafts).catch(error => notify(error instanceof Error ? error.message : 'Could not sync Social Studio.'))
+      void saveSocialWorkspace(brand as CloudBrandKit, drafts).catch(error => notify(cloudErrorMessage(error, 'Could not sync Social Studio.')))
     }, 650)
     return () => window.clearTimeout(timer)
   }, [brand, drafts, cloudReady])
@@ -54,10 +54,13 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
       notify('Write a caption or post idea before saving.')
       return
     }
-    setDrafts(current => [{ id: crypto.randomUUID(), platform, caption: caption.trim(), status: 'Draft', createdAt: Date.now() }, ...current])
-    setCaption('')
-    setTab('Content planner')
-    notify('Social post draft saved to your cloud account. It has not been published.')
+    const nextDrafts = [{ id: crypto.randomUUID(), platform, caption: caption.trim(), status: 'Draft' as const, createdAt: Date.now() }, ...drafts]
+    void saveSocialWorkspace(brand as CloudBrandKit, nextDrafts).then(() => {
+      setDrafts(nextDrafts)
+      setCaption('')
+      setTab('Content planner')
+      notify('Draft saved to your cloud account. It has not been published.')
+    }).catch(error => notify(cloudErrorMessage(error, 'Could not save the draft. Your text is still in the editor.')))
   }
 
   return <div className="page-content social-page">
@@ -109,7 +112,7 @@ export default function SocialStudio({ notify }: { notify: (message: string) => 
         <label>BRAND VOICE<input value={brand.voice} onChange={e => updateBrand('voice', e.target.value)} /></label>
         <label>VISUAL DIRECTION<input value={brand.visualDirection} onChange={e => updateBrand('visualDirection', e.target.value)} /></label>
         <div className="brand-colors"><label>PRIMARY COLOR<input type="color" value={brand.primary} onChange={e => updateBrand('primary', e.target.value)}/></label><label>ACCENT COLOR<input type="color" value={brand.accent} onChange={e => updateBrand('accent', e.target.value)}/></label></div>
-        <button className="primary-btn" onClick={() => notify('Brand kit saved to your cloud account.')}><Check size={16}/> Save brand kit</button>
+        <button className="primary-btn" onClick={() => { void saveSocialWorkspace(brand as CloudBrandKit, drafts).then(() => notify('Brand kit saved to your cloud account.')).catch(error => notify(cloudErrorMessage(error, 'Could not save the brand kit.'))) }}><Check size={16}/> Save brand kit</button>
       </div>
       <div className="brand-preview">
         <div className="brand-preview-banner" style={{ background: 'linear-gradient(130deg, ' + brand.primary + ', ' + brand.accent + ')' }}><span>BRAND PREVIEW</span></div>
