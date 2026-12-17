@@ -143,9 +143,13 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
     setMobyBusy(true)
     setMobyReply('Moby is thinking…')
     try {
+      if (!supabase) throw new Error('Secure sign-in is unavailable. Refresh and sign in again.')
+      const { data } = await supabase.auth.getSession()
+      const accessToken = data.session?.access_token
+      if (!accessToken) throw new Error('Your session expired. Sign in again.')
       const response = await fetch('/api/moby', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + accessToken },
         body: JSON.stringify({ messages: conversation, page })
       })
       const payload = await response.json().catch(() => ({}))
