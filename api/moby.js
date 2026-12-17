@@ -1,11 +1,26 @@
 // Vercel serverless endpoint. Keep OPENAI_API_KEY in Vercel server environment variables only.
+async function verifyUser(req) {
+  const token = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+  if (!token || !supabaseUrl || !anonKey) return false;
+  try {
+    const response = await fetch(supabaseUrl.replace(/\\/$/, '') + '/auth/v1/user', {
+      headers: { apikey: anonKey, authorization: 'Bearer ' + token }
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed.' });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  if (!await verifyUser(req)) return res.status(401).json({ error: 'Sign in again to use Moby.' });\n\n  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return res.status(503).json({
       error: 'Moby AI is not configured yet. An authorized project owner must add OPENAI_API_KEY to Vercel and redeploy.'
