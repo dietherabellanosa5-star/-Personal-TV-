@@ -1,15 +1,45 @@
-// Xtension video generation status endpoint. FAL_KEY must remain server-side.
-const APP = 'alibaba/happy-wan/prime';
+// Xtension video status endpoint for the Lightricks LTX Video Fast Space.
+const SPACE = 'https://lightricks-ltx-video-distilled.hf.space';
 
 async function verifyUser(req) {
-  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const token = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
   if (!token || !supabaseUrl || !anonKey) return false;
-  const response = await fetch(supabaseUrl.replace(/\/$/, '') + '/auth/v1/user', {
+  const response = await fetch(supabaseUrl.replace(/\\/$/, '') + '/auth/v1/user', {
     headers: { apikey: anonKey, authorization: 'Bearer ' + token }
   });
   return response.ok;
+}
+
+function hfHeaders() {
+  const token = process.env.HF_TOKEN;
+  return token ? { 'X-HF-Authorization': 'Bearer ' + token } : {};
+}
+
+function getVideoUrl(output) {
+  const first = output?.data?.[0];
+  const file = first?.video || first;
+  if (typeof file === 'string' && /^https:\/\//i.test(file)) return file;
+  if (typeof file?.url === 'string') {
+    return /^https:\/\//i.test(file.url) ? file.url : SPACE + (file.url.startsWith('/') ? file.url : '/' + file.url);
+  }
+  if (typeof file?.path === 'string' && file.path.startsWith('/')) {
+    return SPACE + '/gradio_api/file=' + encodeURIComponent(file.path);
+  }
+  return '';
+}
+
+function parseSseBlock(block) {
+  const eventMatch = block.match(/^event:\\s*(\\S+)/m);
+  const dataMatch = block.match(/^data:\\s*([\\s\\S]+)$/m);
+  if (!dataMatch) return null;
+  try {
+    const data = JSON.parse(dataMatch[1]);
+    return { event: eventMatch?.[1] || data.msg || '', data };
+  } catch {
+    return null;
+  }
 }
 
 export default async function handler(req, res) {
@@ -18,30 +48,73 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' });
   }
   if (!await verifyUser(req)) return res.status(401).json({ error: 'Sign in again to check this generation.' });
-  const key = process.env.FAL_KEY;
-  if (!key) return res.status(503).json({ error: 'Video generation is not connected. Configure FAL_KEY in Vercel.' });
+  if (!process.env.HF_TOKEN) return res.status(503).json({ error: 'Hugging Face is not connected. Configure HF_TOKEN in Vercel Production.' });
+
   const requestId = typeof req.query?.requestId === 'string' ? req.query.requestId : '';
-  if (!/^[a-f0-9-]{20,64}$/i.test(requestId)) return res.status(400).json({ error: 'Invalid generation ID.' });
+  if (!/^[a-f0-9]{24,64}$/i.test(requestId)) return res.status(400).json({ error: 'Invalid generation ID.' });
 
   try {
-    const base = 'https://queue.fal.run/' + APP + '/requests/' + encodeURIComponent(requestId);
-    const statusResponse = await fetch(base + '/status', { headers: { authorization: 'Key ' + key } });
-    const statusData = await statusResponse.json().catch(() => ({}));
-    if (!statusResponse.ok) return res.status(502).json({ error: statusData.detail || 'Could not read generation status.' });
-    const status = statusData.status || 'IN_PROGRESS';
-    if (status === 'COMPLETED') {
-      const resultResponse = await fetch(base, { headers: { authorization: 'Key ' + key } });
-      const result = await resultResponse.json().catch(() => ({}));
-      if (!resultResponse.ok) return res.status(502).json({ error: 'The job completed, but its video result could not be retrieved.' });
-      const videoUrl = result.video?.url || result.output?.video?.url || result.video_url;
-      if (typeof videoUrl !== 'string' || !/^https:\/\//i.test(videoUrl)) {
-        return res.status(502).json({ error: 'The provider completed the job but returned no playable video URL.' });
-      }
-      return res.status(200).json({ status, videoUrl, duration: result.duration || null });
+    const response = await fetch(SPACE + '/gradio_api/queue/data?session_hash=' + encodeURIComponent(requestId), {
+      headers: { ...hfHeaders(), accept: 'text/event-stream' },
+      signal: AbortSignal.timeout(7000)
+    });
+    if (!response.ok || !response.body) {
+      return res.status(502).json({ error: 'Could not read the Hugging Face generation queue.' });
     }
-    if (status === 'FAILED') return res.status(200).json({ status, error: statusData.error || 'Video generation failed. Try a different prompt.' });
-    return res.status(200).json({ status, queuePosition: statusData.queue_position ?? null });
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let latestRank = null;
+    let latestStatus = 'IN_PROGRESS';
+    let completed = null;
+    let failed = '';
+
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const blocks = buffer.split(/\\r?\\n\\r?\\n/);
+        buffer = blocks.pop() || '';
+        for (const block of blocks) {
+          const parsed = parseSseBlock(block);
+          if (!parsed) continue;
+          const event = parsed.event;
+          const data = parsed.data;
+          if (event === 'estimation' || data.msg === 'estimation') {
+            if (Number.isFinite(data.rank)) latestRank = data.rank;
+            latestStatus = 'IN_QUEUE';
+          } else if (event === 'process_starts' || data.msg === 'process_starts') {
+            latestStatus = 'IN_PROGRESS';
+          } else if (event === 'process_completed' || data.msg === 'process_completed') {
+            if (data.success === false || data.output?.error) {
+              failed = data.output?.error || data.error || 'The video model could not complete this request.';
+            } else {
+              completed = data.output;
+            }
+          } else if (event === 'unexpected_error' || data.msg === 'unexpected_error') {
+            failed = data.error || 'The Hugging Face video model encountered an error.';
+          }
+        }
+        if (completed || failed) break;
+      }
+    } catch {
+      // The stream is intentionally short-lived; return the latest queue state and poll again.
+    } finally {
+      try { await reader.cancel(); } catch {}
+    }
+
+    if (failed) return res.status(200).json({ status: 'FAILED', error: String(failed).slice(0, 500) });
+    if (completed) {
+      const videoUrl = getVideoUrl(completed);
+      if (!videoUrl || !/^https:\/\//i.test(videoUrl)) {
+        return res.status(502).json({ error: 'The model finished but returned no accessible MP4 URL.' });
+      }
+      return res.status(200).json({ status: 'COMPLETED', videoUrl });
+    }
+    return res.status(200).json({ status: latestStatus, queuePosition: latestRank });
   } catch {
-    return res.status(502).json({ error: 'Could not reach the video provider to check progress.' });
+    return res.status(502).json({ error: 'Could not connect to Hugging Face to check generation progress.' });
   }
 }
