@@ -15,7 +15,7 @@ async function verifyUser(req) {
 
 function hfHeaders() {
   const token = process.env.HF_TOKEN;
-  return token ? { 'X-HF-Authorization': 'Bearer ' + token } : {};
+  return token ? { authorization: 'Bearer ' + token } : {};
 }
 
 export default async function handler(req, res) {
