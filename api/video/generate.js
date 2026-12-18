@@ -3,11 +3,11 @@
 const SPACE = 'https://lightricks-ltx-video-distilled.hf.space';
 
 async function verifyUser(req) {
-  const token = (req.headers.authorization || '').replace(/^Bearer\\s+/i, '');
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
   if (!token || !supabaseUrl || !anonKey) return false;
-  const response = await fetch(supabaseUrl.replace(/\\/$/, '') + '/auth/v1/user', {
+  const response = await fetch(supabaseUrl.replace(/\/$/, '') + '/auth/v1/user', {
     headers: { apikey: anonKey, authorization: 'Bearer ' + token }
   });
   return response.ok;
