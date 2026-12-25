@@ -14,7 +14,7 @@ async function verifyUser(req) {
 }
 
 function hfHeaders() {
-  const token = process.env.HF_TOKEN;
+  const token = process.env.HF_TOKEN || process.env.XTENSION_HF_TOKEN;
   return token ? { authorization: 'Bearer ' + token } : {};
 }
 
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' });
   }
   if (!await verifyUser(req)) return res.status(401).json({ error: 'Sign in again to start video generation.' });
-  if (!process.env.HF_TOKEN) return res.status(503).json({ error: 'Hugging Face is not connected. Configure HF_TOKEN in Vercel Production.' });
+  if (!(process.env.HF_TOKEN || process.env.XTENSION_HF_TOKEN)) return res.status(503).json({ error: 'Hugging Face is not connected. Add XTENSION_HF_TOKEN to Vercel Production.' });
 
   const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 8000) : '';
   const duration = Number(req.body?.duration);
