@@ -189,3 +189,38 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(prefers-reduced-motion:reduce){
   .nav-item,.workflow-card,.primary-btn{transition:none!important}
 }
+
+/* Xtension dashboard rework: production-first hierarchy */
+.home-dashboard{max-width:1320px}
+.overview-top{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:25px}
+.overview-copy h1{font:750 clamp(30px,3.3vw,43px)/1.08 Manrope,sans-serif;letter-spacing:-1.7px;margin:13px 0 8px}
+.overview-copy h1 em{font-style:normal;color:#f07883}
+.overview-copy p{max-width:570px}
+.overview-actions{display:flex;gap:9px;flex-wrap:wrap}
+.dashboard-hero{min-height:295px;display:grid;grid-template-columns:1.1fr .9fr;overflow:hidden;border:1px solid #56333b;border-radius:18px;background:radial-gradient(ellipse at 82% 46%,#6c2c3b 0,#39212b 32%,#191b22 72%);box-shadow:0 20px 55px #0003}
+.dashboard-copy{padding:clamp(22px,3vw,36px);align-self:center;position:relative;z-index:2}
+.dashboard-copy h2{font:750 clamp(29px,3.5vw,43px)/1.02 Manrope,sans-serif;letter-spacing:-1.8px;margin:17px 0 10px}
+.dashboard-copy p{max-width:460px;color:#c2c0c7}
+.dashboard-copy .actions{align-items:center}
+.dashboard-text-btn{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:#f1a0a6;font-size:10px;font-weight:750;padding:10px}
+.dashboard-visual{position:relative;min-height:265px;display:grid;place-items:center;overflow:hidden}
+.dashboard-orbit{position:absolute;width:245px;height:245px;border:1px solid #ffb1b52b;border-radius:50%;transform:rotateX(64deg) rotateZ(-24deg)}
+.orbit-b{width:190px;height:270px;transform:rotateX(64deg) rotateZ(38deg);border-color:#ffffff25}
+.dashboard-frame{position:relative;width:min(245px,76%);height:170px;padding:14px;border:1px solid #ffffff5c;border-radius:13px;background:linear-gradient(145deg,#e5e6e0,#777f7c 55%,#333a3b);box-shadow:0 24px 45px #0007;transform:rotateY(-13deg) rotateX(5deg)}
+.frame-top,.frame-bottom{display:flex;justify-content:space-between;color:#1d2525;font:7px ui-monospace,monospace;letter-spacing:.12em}
+.frame-bars{display:flex;gap:7px;align-items:flex-end;height:53px;margin-top:13px}
+.frame-bars i{display:block;flex:1;border-radius:4px 4px 1px 1px;background:linear-gradient(#e75c68,#853340);height:40%}
+.frame-bars i:nth-child(2){height:78%}.frame-bars i:nth-child(3){height:58%}.frame-bars i:nth-child(4){height:92%}
+.frame-core{height:45px;width:45px;margin:0 auto 5px;display:grid;place-items:center;border-radius:13px;background:#202629;color:#ff8790;box-shadow:0 6px 16px #0004}
+.dashboard-visual-label{position:absolute;bottom:17px;color:#f1c4c8;font:7px ui-monospace,monospace;letter-spacing:.16em}
+.dashboard-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:16px 0 27px}
+.stat-card{padding:15px 17px;border:1px solid #2b3039;border-radius:12px;background:linear-gradient(145deg,#1a1e24,#14171c)}
+.stat-card span,.stat-card small{display:block;color:#929aa5;font-size:8px;letter-spacing:.12em;font-weight:750}
+.stat-card b{display:block;font:750 25px Manrope;margin:7px 0 2px;color:#f2f3f5}
+.stat-card small{font-size:9px;letter-spacing:0;font-weight:400}
+.dashboard-section-heading{margin-top:26px}
+.dashboard-workflows .workflow-card{position:relative;min-height:165px;padding:18px 19px 34px}
+.dashboard-workflows .workflow-card small{position:absolute;bottom:15px;left:19px;color:#e17a85;font:8px ui-monospace,monospace;letter-spacing:.13em}
+@media(max-width:900px){.dashboard-hero{grid-template-columns:1fr .8fr}.dashboard-visual{min-height:245px}}
+@media(max-width:680px){.overview-top{display:block}.overview-copy h1{font-size:30px}.overview-actions{margin-top:18px}.overview-actions>*{flex:1}.dashboard-hero{grid-template-columns:1fr;min-height:0}.dashboard-copy{padding:23px 20px 8px}.dashboard-visual{min-height:210px}.dashboard-frame{height:145px;width:220px}.dashboard-stats{gap:7px}.stat-card{padding:12px 10px}.stat-card b{font-size:21px}.stat-card small{font-size:8px}.dashboard-workflows .workflow-card{min-height:132px}}
+@media(max-width:370px){.dashboard-stats{grid-template-columns:1fr}.overview-actions{display:grid}}
