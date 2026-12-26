@@ -169,7 +169,7 @@ function Workspace({ userEmail, onSignOut }: { userEmail: string; onSignOut: () 
 
   return <div className="app-shell">
     <aside className={mobileNav ? 'sidebar show' : 'sidebar'}>
-      <div className="brand"><div className="brand-mark">X</div><div><strong>XTENSION</strong><small>BY VELOCITY</small></div><button className="icon-btn mobile-close" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
+      <div className="brand"><div className="brand-mark"><img src="https://dietherabellanosa5-star.github.io/velocity-studio/assets/velocity-runner.svg" alt="Velocity runner icon" /></div><div><strong>XTENSION</strong><small>BY VELOCITY</small></div><button className="icon-btn mobile-close" onClick={() => setMobileNav(false)}><X size={18}/></button></div>
       <button className="workspace-switch" disabled title="Only one workspace is available right now"><span className="workspace-dot">D</span><span><b>Personal workspace</b><small>Signed in · Cloud synced</small></span><ChevronDown size={15}/></button>
       <div className="nav-label">WORKSPACE</div>
       <nav>{nav.map(item => { const Icon = item.icon; return <button key={item.label} className={page === item.label ? 'nav-item active' : 'nav-item'} onClick={() => { setPage(item.label); setMobileNav(false) }}><Icon size={18}/><span>{item.label}</span>{item.label === 'XTENS FILE' && <span className="nav-count">{media.filter(m=>m.deletedAt===null).length}</span>}</button> })}</nav>
